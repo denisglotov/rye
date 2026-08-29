@@ -142,14 +142,14 @@ impl RyeField {
         atmo: &AtmosphereData,
     ) {
         let segments = if stalk.z_depth < 0.35 {
-            3
+            2
         } else if stalk.z_depth < 0.75 {
-            4
+            3
         } else {
-            5
+            4
         };
         let seg_len = stalk.height / segments as f32;
-        let stem_thickness = (0.9 + 1.1 * stalk.z_depth).max(0.8);
+        let stem_thickness = (0.9 + 1.1 * stalk.z_depth).max(0.8) * 1.6;
 
         let mut pts = [Vec2::ZERO; 8];
         pts[0] = vec2(bx, by);

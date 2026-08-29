@@ -140,6 +140,10 @@ impl ParticleSystem {
         });
     }
 
+    pub fn active_count(&self) -> usize {
+        self.particles.len()
+    }
+
     pub fn render(&self, atmo: &AtmosphereData, time: f32) {
         for p in &self.particles {
             let life_progress = p.life / p.max_life;

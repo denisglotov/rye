@@ -40,15 +40,17 @@ impl RyeStalk {
         let height_scale = 0.40 + 0.60 * z_depth.powf(1.2);
         let base_height = (55.0 + rand_val1 * 65.0) * height_scale;
         let ear_len = (12.0 + rand_val2 * 10.0) * (0.55 + 0.45 * z_depth);
-        let ear_w = (2.2 + rand_val3 * 1.8) * (0.60 + 0.40 * z_depth);
+        let ear_w = (2.2 + rand_val3 * 1.8) * (0.60 + 0.40 * z_depth) * 1.4;
         let ear_ang = (rand_val1 - 0.5) * 0.35;
         let base_curv = (rand_val2 - 0.5) * 0.15;
         let phase = rand_val3 * std::f32::consts::TAU;
         let awn_len = (7.0 + rand_val1 * 7.0) * (0.50 + 0.50 * z_depth);
-        let awn_cnt = if z_depth < 0.35 {
-            3 + (rand_val2 * 2.0) as usize
+        let awn_cnt = if z_depth < 0.25 {
+            0 // Distant stalks don't need whiskers
+        } else if z_depth < 0.5 {
+            2 + (rand_val2 * 2.0) as usize
         } else {
-            4 + (rand_val2 * 4.0) as usize
+            4 + (rand_val2 * 3.0) as usize
         };
 
         // Determine organic maturity archetype

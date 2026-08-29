@@ -9,15 +9,15 @@ pub const DEFAULT_WINDOW_WIDTH: i32 = 1024;
 pub const DEFAULT_WINDOW_HEIGHT: i32 = 768;
 
 /// Rye field generation parameters (dense, realistic simulation)
-pub const RYE_LAYERS: usize = 6;
-pub const STALKS_PER_LAYER: usize = 1250;
+pub const RYE_LAYERS: usize = 5;
+pub const STALKS_PER_LAYER: usize = 800;
 pub const TOTAL_STALKS: usize = RYE_LAYERS * STALKS_PER_LAYER;
 
 /// Maximum number of drifting particle instances (seeds/fireflies)
 pub const MAX_PARTICLES: usize = 120;
 
 /// Wind physics parameters
-pub const BASE_WIND_SPEED_DEFAULT: f32 = 1.0;
+pub const BASE_WIND_SPEED_DEFAULT: f32 = 0.5;
 pub const MIN_WIND_SPEED: f32 = 0.2;
 pub const MAX_WIND_SPEED: f32 = 2.5;
 

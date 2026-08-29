@@ -50,6 +50,9 @@ async fn main() {
     let mut time_progress: f32 = TimePreset::Sunset.to_progress();
     let mut target_time_progress: f32 = time_progress;
 
+    let mut show_debug = false;
+    let mut last_click_time: f32 = 0.0;
+
     loop {
         let dt = get_frame_time().clamp(0.001, 0.05);
         let current_time = get_time() as f32;
@@ -156,6 +159,69 @@ async fn main() {
         }
         if actions.toggle_zen {
             audio.play(SoundEffect::Chime, 0.5);
+        }
+
+        let double_clicked = if is_mouse_button_pressed(MouseButton::Left) {
+            let clicked = (current_time - last_click_time) < 0.3;
+            last_click_time = current_time;
+            clicked
+        } else {
+            false
+        };
+
+        if is_key_pressed(KeyCode::F3) || double_clicked {
+            show_debug = !show_debug;
+            if show_debug {
+                macroquad::telemetry::enable();
+            } else {
+                macroquad::telemetry::disable();
+            }
+        }
+
+        if show_debug {
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            let scale = 2.0;
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            let scale = 1.0;
+
+            let mut y = 10.0 * scale;
+            let info = unsafe { macroquad::window::get_internal_gl().quad_context.info() };
+            let texts = [
+                format!(
+                    "FPS: {} ({} ms)",
+                    get_fps(),
+                    (get_frame_time() * 1000.0).round()
+                ),
+                format!("GPU: {}", info.gl_version_string),
+                format!("Backend: {:?}", info.backend),
+                format!("Draw Calls: {}", macroquad::telemetry::drawcalls().len()),
+                format!("Particles: {}", particles.active_count()),
+            ];
+
+            let font_size = 16.0 * scale;
+            let line_height = 20.0 * scale;
+            let box_w = 260.0 * scale;
+            let box_h = (line_height * texts.len() as f32) + (10.0 * scale);
+            let pad_x = 10.0 * scale;
+
+            draw_rectangle(
+                sw - box_w - pad_x,
+                5.0 * scale,
+                box_w,
+                box_h,
+                Color::new(0.0, 0.0, 0.0, 0.5),
+            );
+
+            for t in texts.iter() {
+                draw_text(
+                    t,
+                    sw - box_w - pad_x + 10.0 * scale,
+                    y + font_size * 0.85,
+                    font_size,
+                    WHITE,
+                );
+                y += line_height;
+            }
         }
 
         next_frame().await;
