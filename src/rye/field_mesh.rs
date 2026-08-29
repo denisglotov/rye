@@ -149,7 +149,7 @@ impl RyeField {
             5
         };
         let seg_len = stalk.height / segments as f32;
-        let stem_thickness = (0.55 + 0.65 * stalk.z_depth).max(0.5);
+        let stem_thickness = (0.9 + 1.1 * stalk.z_depth).max(0.8);
 
         let mut pts = [Vec2::ZERO; 8];
         pts[0] = vec2(bx, by);
@@ -168,27 +168,34 @@ impl RyeField {
         let stalk_dir = (tip_pt - prev_pt).normalize_or_zero();
         let stalk_normal = vec2(-stalk_dir.y, stalk_dir.x);
 
-        let stalk_col = Color::new(
-            (atmo.stalk_tint.r + stalk.color_jitter).clamp(0.0, 1.0),
-            (atmo.stalk_tint.g + stalk.color_jitter).clamp(0.0, 1.0),
-            (atmo.stalk_tint.b + stalk.color_jitter).clamp(0.0, 1.0),
-            0.88,
+        let stalk_base_r = (atmo.stalk_tint.r + stalk.hue_jitter_r).clamp(0.02, 0.95);
+        let stalk_base_g = (atmo.stalk_tint.g + stalk.hue_jitter_g).clamp(0.02, 0.95);
+        let stalk_base_b = (atmo.stalk_tint.b + stalk.hue_jitter_b).clamp(0.02, 0.95);
+        let stalk_col = Color::new(stalk_base_r, stalk_base_g, stalk_base_b, 0.95);
+
+        let root_col = Color::new(
+            stalk_base_r * 0.35,
+            stalk_base_g * 0.35,
+            stalk_base_b * 0.35,
+            0.98,
         );
 
-        let ear_col = Color::new(
-            (atmo.stalk_tip_tint.r + stalk.color_jitter).clamp(0.0, 1.0),
-            (atmo.stalk_tip_tint.g + stalk.color_jitter).clamp(0.0, 1.0),
-            (atmo.stalk_tip_tint.b + stalk.color_jitter).clamp(0.0, 1.0),
-            0.94,
-        );
+        let ear_r = (atmo.stalk_tip_tint.r + stalk.hue_jitter_r * 1.4).clamp(0.05, 0.98);
+        let ear_g = (atmo.stalk_tip_tint.g + stalk.hue_jitter_g * 1.2).clamp(0.05, 0.98);
+        let ear_b = (atmo.stalk_tip_tint.b + stalk.hue_jitter_b * 0.8).clamp(0.02, 0.90);
+        let ear_col = Color::new(ear_r, ear_g, ear_b, 1.0);
 
-        // 1. Draw stem ribbon
+        // 1. Draw stem ribbon with root soil gradient
         for i in 0..segments {
             let p0 = pts[i];
             let p1 = pts[i + 1];
             let t = i as f32 / segments as f32;
-            let thick = stem_thickness * (1.0 - t * 0.25);
-            let col = lerp_color(stalk_col, ear_col, t * 0.6);
+            let thick = stem_thickness * (1.0 - t * 0.20);
+            let col = if t < 0.3 {
+                lerp_color(root_col, stalk_col, t / 0.3)
+            } else {
+                lerp_color(stalk_col, ear_col, (t - 0.3) / 0.7)
+            };
 
             draw_line(p0.x, p0.y, p1.x, p1.y, thick, col);
         }
@@ -208,13 +215,13 @@ impl RyeField {
 
         // 3. Draw Awns (whisker bristles) extending from ear kernels
         let awn_col = Color::new(
-            ear_col.r * 1.05,
-            ear_col.g * 1.05,
-            ear_col.b * 1.05,
-            0.65 * (0.35 + 0.65 * stalk.z_depth),
+            (ear_r * (1.05 + 0.05 * stalk.sheen_reflectivity)).clamp(0.05, 1.0),
+            (ear_g * (1.05 + 0.05 * stalk.sheen_reflectivity)).clamp(0.05, 1.0),
+            (ear_b * (1.0 + 0.05 * stalk.sheen_reflectivity)).clamp(0.02, 0.95),
+            0.80 * (0.5 + 0.5 * stalk.z_depth),
         );
 
-        let awn_thick = (0.6 * stalk.z_depth).max(0.5);
+        let awn_thick = (0.7 + 0.5 * stalk.z_depth).max(0.6);
         for j in 0..stalk.awn_count {
             let frac = (j as f32 + 0.5) / stalk.awn_count as f32;
             let kernel_pos = tip_pt + stalk_dir * (stalk.ear_length * frac);

@@ -17,7 +17,7 @@ uniform mat4 Projection;
 
 void main() {
     gl_Position = Projection * Model * vec4(position, 1.0);
-    color = color0;
+    color = color0 / 255.0;
     uv = texcoord;
 }
 "#;

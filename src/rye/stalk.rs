@@ -1,4 +1,12 @@
-//! Rye stalk definition and parametric properties.
+//! Rye stalk definition and parametric properties with organic color heterogeneity.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StalkMaturity {
+    GoldenAmber, // Classic ripe golden rye (warm honey)
+    SunlitStraw, // Sun-bleached pale wheat / golden straw
+    DeepCopper,  // Rich reddish-amber russet
+    GreenGold,   // Subtle olive / fresh green-gold undertone
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct RyeStalk {
@@ -13,7 +21,11 @@ pub struct RyeStalk {
     pub phase_offset: f32,
     pub awn_length: f32,
     pub awn_count: usize,
-    pub color_jitter: f32,
+    pub maturity: StalkMaturity,
+    pub hue_jitter_r: f32,
+    pub hue_jitter_g: f32,
+    pub hue_jitter_b: f32,
+    pub sheen_reflectivity: f32,
 }
 
 impl RyeStalk {
@@ -24,25 +36,45 @@ impl RyeStalk {
         rand_val2: f32,
         rand_val3: f32,
     ) -> Self {
-        // Foreground stalks are larger and closer to bottom
-        let height_scale = 0.45 + 0.55 * z_depth;
-        let base_height = (32.0 + rand_val1 * 48.0) * height_scale;
-        let ear_len = (6.4 + rand_val2 * 6.4) * (0.5 + 0.5 * z_depth);
-        let ear_w = (1.0 + rand_val3 * 1.4) * (0.5 + 0.5 * z_depth);
+        // Natural depth scaling from horizon to foreground
+        let height_scale = 0.40 + 0.60 * z_depth.powf(1.2);
+        let base_height = (55.0 + rand_val1 * 65.0) * height_scale;
+        let ear_len = (12.0 + rand_val2 * 10.0) * (0.55 + 0.45 * z_depth);
+        let ear_w = (2.2 + rand_val3 * 1.8) * (0.60 + 0.40 * z_depth);
         let ear_ang = (rand_val1 - 0.5) * 0.35;
         let base_curv = (rand_val2 - 0.5) * 0.15;
         let phase = rand_val3 * std::f32::consts::TAU;
-        let awn_len = (3.6 + rand_val1 * 4.4) * (0.5 + 0.5 * z_depth);
-        let awn_cnt = if z_depth < 0.4 {
-            2 + (rand_val2 * 2.0) as usize
+        let awn_len = (7.0 + rand_val1 * 7.0) * (0.50 + 0.50 * z_depth);
+        let awn_cnt = if z_depth < 0.35 {
+            3 + (rand_val2 * 2.0) as usize
         } else {
-            3 + (rand_val2 * 3.0) as usize
+            4 + (rand_val2 * 4.0) as usize
         };
-        let color_jit = (rand_val3 - 0.5) * 0.12;
+
+        // Determine organic maturity archetype
+        let maturity = if rand_val1 < 0.42 {
+            StalkMaturity::GoldenAmber
+        } else if rand_val1 < 0.72 {
+            StalkMaturity::SunlitStraw
+        } else if rand_val1 < 0.90 {
+            StalkMaturity::DeepCopper
+        } else {
+            StalkMaturity::GreenGold
+        };
+
+        let (hr, hg, hb) = match maturity {
+            StalkMaturity::GoldenAmber => (0.04, 0.01, -0.05),
+            StalkMaturity::SunlitStraw => (0.06, 0.07, -0.02),
+            StalkMaturity::DeepCopper => (0.10, -0.06, -0.08),
+            StalkMaturity::GreenGold => (-0.06, 0.06, -0.03),
+        };
+
+        let micro_jitter = (rand_val3 - 0.5) * 0.04;
+        let sheen = 0.85 + rand_val2 * 0.3;
 
         Self {
             norm_x,
-            y_offset: (rand_val1 - 0.5) * 12.0,
+            y_offset: (rand_val1 - 0.5) * 14.0,
             z_depth,
             height: base_height,
             ear_length: ear_len,
@@ -52,7 +84,11 @@ impl RyeStalk {
             phase_offset: phase,
             awn_length: awn_len,
             awn_count: awn_cnt,
-            color_jitter: color_jit,
+            maturity,
+            hue_jitter_r: hr + micro_jitter,
+            hue_jitter_g: hg + micro_jitter,
+            hue_jitter_b: hb + micro_jitter,
+            sheen_reflectivity: sheen,
         }
     }
 }
