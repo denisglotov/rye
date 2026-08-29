@@ -87,8 +87,11 @@ impl RyeField {
         let field_height = ctx.sh - ctx.horizon_y;
         for stalk in &self.stalks {
             let base_x = stalk.norm_x * ctx.sw;
-            // Map z_depth to vertical ground position
-            let base_y = ctx.horizon_y + (stalk.z_depth.powf(1.4)) * field_height + stalk.y_offset;
+            // Map z_depth smoothly across the field from just below horizon to screen bottom
+            let base_y = ctx.horizon_y
+                + 8.0
+                + (stalk.z_depth.powf(1.18)) * (field_height + 15.0)
+                + stalk.y_offset;
 
             let deflection = WindGrid::compute_stalk_deflection(
                 ctx.wind,
@@ -110,12 +113,12 @@ impl RyeField {
 
     fn render_distant_field_mass(&self, atmo: &AtmosphereData, sw: f32, sh: f32, horizon_y: f32) {
         // Multi-stop ground gradient simulating depth perspective
-        let ground_steps = 12;
+        let ground_steps = 14;
         let ground_h = sh - horizon_y;
         let step_h = ground_h / ground_steps as f32;
 
         let base_col = atmo.stalk_tint;
-        let deep_col = Color::new(base_col.r * 0.45, base_col.g * 0.45, base_col.b * 0.45, 1.0);
+        let deep_col = Color::new(base_col.r * 0.40, base_col.g * 0.40, base_col.b * 0.40, 1.0);
 
         for i in 0..ground_steps {
             let t0 = i as f32 / ground_steps as f32;
@@ -138,20 +141,26 @@ impl RyeField {
         deflection: f32,
         atmo: &AtmosphereData,
     ) {
-        let segments = 6;
+        let segments = if stalk.z_depth < 0.35 {
+            3
+        } else if stalk.z_depth < 0.75 {
+            4
+        } else {
+            5
+        };
         let seg_len = stalk.height / segments as f32;
-        let stem_thickness = (1.5 + 1.8 * stalk.z_depth).max(1.2);
+        let stem_thickness = (0.55 + 0.65 * stalk.z_depth).max(0.5);
 
-        let mut pts = Vec::with_capacity(segments + 1);
-        pts.push(vec2(bx, by));
+        let mut pts = [Vec2::ZERO; 8];
+        pts[0] = vec2(bx, by);
 
-        for i in 1..=segments {
+        for (i, pt) in pts.iter_mut().enumerate().take(segments + 1).skip(1) {
             let t = i as f32 / segments as f32;
             // Quadratic bend curve: displacement ~ t^1.8
             let dx = (stalk.base_curvature + deflection * 0.01) * (stalk.height * t * 0.5)
                 + deflection * t.powf(1.8);
             let dy = -seg_len * (i as f32);
-            pts.push(vec2(bx + dx, by + dy));
+            *pt = vec2(bx + dx, by + dy);
         }
 
         let tip_pt = pts[segments];
@@ -163,14 +172,14 @@ impl RyeField {
             (atmo.stalk_tint.r + stalk.color_jitter).clamp(0.0, 1.0),
             (atmo.stalk_tint.g + stalk.color_jitter).clamp(0.0, 1.0),
             (atmo.stalk_tint.b + stalk.color_jitter).clamp(0.0, 1.0),
-            0.92,
+            0.88,
         );
 
         let ear_col = Color::new(
             (atmo.stalk_tip_tint.r + stalk.color_jitter).clamp(0.0, 1.0),
             (atmo.stalk_tip_tint.g + stalk.color_jitter).clamp(0.0, 1.0),
             (atmo.stalk_tip_tint.b + stalk.color_jitter).clamp(0.0, 1.0),
-            0.96,
+            0.94,
         );
 
         // 1. Draw stem ribbon
@@ -178,7 +187,7 @@ impl RyeField {
             let p0 = pts[i];
             let p1 = pts[i + 1];
             let t = i as f32 / segments as f32;
-            let thick = stem_thickness * (1.0 - t * 0.35);
+            let thick = stem_thickness * (1.0 - t * 0.25);
             let col = lerp_color(stalk_col, ear_col, t * 0.6);
 
             draw_line(p0.x, p0.y, p1.x, p1.y, thick, col);
@@ -202,9 +211,10 @@ impl RyeField {
             ear_col.r * 1.05,
             ear_col.g * 1.05,
             ear_col.b * 1.05,
-            0.75 * (0.4 + 0.6 * stalk.z_depth),
+            0.65 * (0.35 + 0.65 * stalk.z_depth),
         );
 
+        let awn_thick = (0.6 * stalk.z_depth).max(0.5);
         for j in 0..stalk.awn_count {
             let frac = (j as f32 + 0.5) / stalk.awn_count as f32;
             let kernel_pos = tip_pt + stalk_dir * (stalk.ear_length * frac);
@@ -219,7 +229,7 @@ impl RyeField {
                 kernel_pos.y,
                 awn_tip.x,
                 awn_tip.y,
-                (0.9 * stalk.z_depth).max(0.7),
+                awn_thick,
                 awn_col,
             );
         }

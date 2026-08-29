@@ -25,20 +25,24 @@ impl RyeStalk {
         rand_val3: f32,
     ) -> Self {
         // Foreground stalks are larger and closer to bottom
-        let height_scale = 0.5 + 0.5 * z_depth;
-        let base_height = (140.0 + rand_val1 * 130.0) * height_scale;
-        let ear_len = (32.0 + rand_val2 * 32.0) * (0.6 + 0.4 * z_depth);
-        let ear_w = (5.0 + rand_val3 * 6.0) * (0.6 + 0.4 * z_depth);
+        let height_scale = 0.45 + 0.55 * z_depth;
+        let base_height = (32.0 + rand_val1 * 48.0) * height_scale;
+        let ear_len = (6.4 + rand_val2 * 6.4) * (0.5 + 0.5 * z_depth);
+        let ear_w = (1.0 + rand_val3 * 1.4) * (0.5 + 0.5 * z_depth);
         let ear_ang = (rand_val1 - 0.5) * 0.35;
         let base_curv = (rand_val2 - 0.5) * 0.15;
         let phase = rand_val3 * std::f32::consts::TAU;
-        let awn_len = (18.0 + rand_val1 * 22.0) * (0.5 + 0.5 * z_depth);
-        let awn_cnt = (6.0 + rand_val2 * 6.0) as usize;
+        let awn_len = (3.6 + rand_val1 * 4.4) * (0.5 + 0.5 * z_depth);
+        let awn_cnt = if z_depth < 0.4 {
+            2 + (rand_val2 * 2.0) as usize
+        } else {
+            3 + (rand_val2 * 3.0) as usize
+        };
         let color_jit = (rand_val3 - 0.5) * 0.12;
 
         Self {
             norm_x,
-            y_offset: (rand_val1 - 0.5) * 20.0,
+            y_offset: (rand_val1 - 0.5) * 12.0,
             z_depth,
             height: base_height,
             ear_length: ear_len,
