@@ -1,0 +1,28 @@
+{
+  "locale": "en-US",
+  "language_name": "English",
+  "app_title": "Rye",
+  "tagline": "A tranquil field swaying in the wind",
+  "presets": {
+    "sunset": "Golden Sunset",
+    "night": "Starlit Night",
+    "dawn": "Crisp Dawn",
+    "afternoon": "Warm Afternoon"
+  },
+  "hud": {
+    "time_of_day": "Time of Day",
+    "wind_speed": "Wind Strength",
+    "sound": "Sound",
+    "sound_on": "Sound: On",
+    "sound_off": "Sound: Off",
+    "language": "Language",
+    "zen_mode": "Zen Mode",
+    "zen_hint": "Tap or move mouse to reveal controls",
+    "about": "About"
+  },
+  "about_modal": {
+    "title": "About Rye",
+    "description": "A meditative zen simulation of an endless rye field swaying naturally in the wind. Sweep across the field to brush the stalks and stir gentle breezes.",
+    "close": "Close"
+  }
+}

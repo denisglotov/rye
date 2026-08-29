@@ -1,0 +1,28 @@
+{
+  "locale": "ko-KR",
+  "language_name": "한국어",
+  "app_title": "호밀밭",
+  "tagline": "바람에 일렁이는 평화로운 호밀밭",
+  "presets": {
+    "sunset": "황금빛 노을",
+    "night": "별이 빛나는 밤",
+    "dawn": "상쾌한 새벽",
+    "afternoon": "따스한 오후"
+  },
+  "hud": {
+    "time_of_day": "시간대",
+    "wind_speed": "바람 세기",
+    "sound": "사운드",
+    "sound_on": "사운드: 켜짐",
+    "sound_off": "사운드: 꺼짐",
+    "language": "언어",
+    "zen_mode": "명상 모드",
+    "zen_hint": "터치하거나 마우스를 움직여 제어판 표시",
+    "about": "정보"
+  },
+  "about_modal": {
+    "title": "호밀밭 정보",
+    "description": "바람결을 따라 부드럽게 흔들리는 끝없는 호밀밭을 담은 명상 시뮬레이션입니다. 화면을 쓸어 넘기며 바람을 일으켜 보세요.",
+    "close": "닫기"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "locale": "zh-CN",
+  "language_name": "简体中文",
+  "app_title": "麦浪",
+  "tagline": "在微风中摇曳的宁静麦田",
+  "presets": {
+    "sunset": "金色黄昏",
+    "night": "璀璨星夜",
+    "dawn": "清晨破晓",
+    "afternoon": "温暖午后"
+  },
+  "hud": {
+    "time_of_day": "时间",
+    "wind_speed": "风力强度",
+    "sound": "声音",
+    "sound_on": "音效：开启",
+    "sound_off": "音效：关闭",
+    "language": "语言",
+    "zen_mode": "禅意模式",
+    "zen_hint": "轻触或移动鼠标以显示控制栏",
+    "about": "关于"
+  },
+  "about_modal": {
+    "title": "关于麦浪",
+    "description": "沉浸于金黄麦田随风轻抚的冥想体验。在屏幕上滑动以拂动麦穗，随心引动阵阵清风。",
+    "close": "关闭"
+  }
+}

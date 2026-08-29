@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Rye - Zen Field Simulation</title>
+    <meta
+      name="description"
+      content="A tranquil zen simulation of an endless rye field swaying naturally in the wind. Written in Rust & Macroquad."
+    />
+    <meta name="theme-color" content="#c8963e" />
+
+    <!-- Open Graph / Social Media -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Rye - Zen Field Simulation" />
+    <meta
+      property="og:description"
+      content="A tranquil zen simulation of an endless rye field swaying naturally in the wind."
+    />
+    <meta property="og:image" content="banner.png" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Rye - Zen Field Simulation" />
+    <meta
+      name="twitter:description"
+      content="A tranquil zen simulation of an endless rye field swaying naturally in the wind."
+    />
+    <meta name="twitter:image" content="banner.png" />
+
+    <!-- Manifest -->
+    <link rel="manifest" href="manifest.json" />
+
+    <!-- Icons -->
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #0b0e14;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #glcanvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        outline: none;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="glcanvas" tabindex="1"></canvas>
+
+    <script>
+      window.ryeAudioCtx = null;
+      window.ryeAudioUnlocked = false;
+
+      const audioFiles = [
+        'wind_loop',
+        'rustle_soft',
+        'rustle_gust',
+        'chime',
+        'dawn_birds',
+        'night_crickets',
+        'click',
+      ];
+      const fetchedBuffers = {};
+      const audioBuffers = {};
+      let windSourceNode = null;
+      let windGainNode = null;
+
+      (function preloadAudio() {
+        for (const file of audioFiles) {
+          fetch(`assets/audio/${file}.wav`)
+            .then((r) => r.arrayBuffer())
+            .then((b) => (fetchedBuffers[file] = b))
+            .catch(() => console.debug('Audio preload skipped for:', file));
+        }
+      })();
+
+      async function decodeAll(ctx) {
+        for (const [file, buffer] of Object.entries(fetchedBuffers)) {
+          if (!audioBuffers[file]) {
+            try {
+              audioBuffers[file] = await ctx.decodeAudioData(buffer.slice(0));
+            } catch (e) {}
+          }
+        }
+      }
+
+      function getRyeAudioCtx() {
+        if (!window.ryeAudioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            window.ryeAudioCtx = new AudioCtx();
+            decodeAll(window.ryeAudioCtx);
+          }
+        }
+        return window.ryeAudioCtx;
+      }
+
+      function startWindLoop(ctx) {
+        if (windSourceNode || !audioBuffers['wind_loop']) return;
+        try {
+          windSourceNode = ctx.createBufferSource();
+          windSourceNode.buffer = audioBuffers['wind_loop'];
+          windSourceNode.loop = true;
+          windGainNode = ctx.createGain();
+          windGainNode.gain.value = 0.35;
+          windSourceNode.connect(windGainNode);
+          windGainNode.connect(ctx.destination);
+          windSourceNode.start(0);
+        } catch (e) {
+          console.warn('Wind loop init error', e);
+        }
+      }
+
+      function unlockAudio() {
+        let ctx = getRyeAudioCtx();
+        if (!ctx) return;
+
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+
+        if (!window.ryeAudioUnlocked) {
+          const dummy = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = dummy;
+          src.connect(ctx.destination);
+          if (src.start) src.start(0);
+          window.ryeAudioUnlocked = true;
+          decodeAll(ctx).then(() => startWindLoop(ctx));
+        }
+      }
+
+      ['click', 'mousedown', 'pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+        window.addEventListener(evt, unlockAudio, { capture: true, passive: true });
+      });
+
+      window.ryePlaySound = async function (type, volume) {
+        let ctx = getRyeAudioCtx();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+        await decodeAll(ctx);
+        const buf = audioBuffers[type];
+        if (!buf) return;
+
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const gain = ctx.createGain();
+          gain.gain.value = typeof volume === 'number' ? Math.max(0, Math.min(1, volume)) : 0.7;
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(0);
+        } catch (e) {
+          console.warn('Playback error', e);
+        }
+      };
+
+      window.ryeSetWindVolume = function (vol) {
+        if (windGainNode && window.ryeAudioCtx) {
+          const v = Math.max(0, Math.min(1, vol));
+          windGainNode.gain.setTargetAtTime(v, window.ryeAudioCtx.currentTime, 0.1);
+        }
+      };
+    </script>
+    <script>
+      const script = document.createElement('script');
+      script.src = 'mq_js_bundle.js?t=' + Date.now();
+      script.onload = function () {
+        miniquad_add_plugin({
+          register_plugin: function (env_obj) {
+            env_obj.env.rye_play_sound = function (sound_id, volume) {
+              const names = [
+                'click',
+                'rustle_soft',
+                'rustle_gust',
+                'chime',
+                'dawn_birds',
+                'night_crickets',
+              ];
+              const sound = names[sound_id] || 'click';
+              if (window.ryePlaySound) window.ryePlaySound(sound, volume);
+            };
+            env_obj.env.rye_set_wind_volume = function (vol) {
+              if (window.ryeSetWindVolume) window.ryeSetWindVolume(vol);
+            };
+            env_obj.env.rye_get_system_language = function () {
+              const lang = (
+                navigator.language ||
+                (navigator.languages && navigator.languages[0]) ||
+                'en'
+              ).toLowerCase();
+              if (lang.startsWith('ru')) return 1;
+              if (lang.startsWith('es')) return 2;
+              if (lang.startsWith('de')) return 3;
+              if (lang.startsWith('fr')) return 4;
+              if (lang.startsWith('ja') || lang.startsWith('jp')) return 5;
+              if (lang.startsWith('zh') || lang.startsWith('cn')) return 6;
+              if (lang.startsWith('ko') || lang.startsWith('kr')) return 7;
+              return 0; // Default en-US
+            };
+          },
+          version: 1,
+          name: 'rye_native_bridge',
+        });
+        load('rye.wasm?t=' + Date.now());
+      };
+      document.head.appendChild(script);
+    </script>
+  </body>
+</html>

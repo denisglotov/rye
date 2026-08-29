@@ -1,0 +1,28 @@
+{
+  "locale": "de-DE",
+  "language_name": "Deutsch",
+  "app_title": "Roggen",
+  "tagline": "Ein friedliches Roggenfeld im sanften Wind",
+  "presets": {
+    "sunset": "Goldener Abend",
+    "night": "Sternennacht",
+    "dawn": "Frische Dämmerung",
+    "afternoon": "Warmer Nachmittag"
+  },
+  "hud": {
+    "time_of_day": "Tageszeit",
+    "wind_speed": "Windstärke",
+    "sound": "Ton",
+    "sound_on": "Ton: Ein",
+    "sound_off": "Ton: Aus",
+    "language": "Sprache",
+    "zen_mode": "Zen-Modus",
+    "zen_hint": "Tippen oder Maus bewegen für Bedienelemente",
+    "about": "Über Rye"
+  },
+  "about_modal": {
+    "title": "Über Rye",
+    "description": "Eine meditative Zen-Simulation eines wogenden Roggenfeldes. Streichen Sie über das Feld, um die Ähren zu wiegen und sanfte Brisen zu wecken.",
+    "close": "Schließen"
+  }
+}

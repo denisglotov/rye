@@ -1,0 +1,28 @@
+{
+  "locale": "ja-JP",
+  "language_name": "日本語",
+  "app_title": "ライ麦畑",
+  "tagline": "風にそよぐ穏やかなライ麦畑",
+  "presets": {
+    "sunset": "黄金の夕暮れ",
+    "night": "星降る夜",
+    "dawn": "清らかな夜明け",
+    "afternoon": "暖かい午後"
+  },
+  "hud": {
+    "time_of_day": "時刻",
+    "wind_speed": "風の強さ",
+    "sound": "音",
+    "sound_on": "音声: オン",
+    "sound_off": "音声: オフ",
+    "language": "言語",
+    "zen_mode": "禅モード",
+    "zen_hint": "タップまたはマウス操作で操作盤を表示",
+    "about": "情報"
+  },
+  "about_modal": {
+    "title": "ライ麦畑について",
+    "description": "風に揺れるライ麦畑の心地よい禅体験。画面をなぞると穂が揺れ、心地よい風の波が広がります。",
+    "close": "閉じる"
+  }
+}

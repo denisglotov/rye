@@ -1,0 +1,28 @@
+{
+  "locale": "fr-FR",
+  "language_name": "Français",
+  "app_title": "Seigle",
+  "tagline": "Un champ paisible ondulant au gré du vent",
+  "presets": {
+    "sunset": "Coucher Doré",
+    "night": "Nuit Étoilée",
+    "dawn": "Aube Fraîche",
+    "afternoon": "Après-midi Doux"
+  },
+  "hud": {
+    "time_of_day": "Moment du jour",
+    "wind_speed": "Force du vent",
+    "sound": "Son",
+    "sound_on": "Son : Activé",
+    "sound_off": "Son : Désactivé",
+    "language": "Langue",
+    "zen_mode": "Mode Zen",
+    "zen_hint": "Touchez ou bougez la souris pour afficher les commandes",
+    "about": "À propos"
+  },
+  "about_modal": {
+    "title": "À propos de Rye",
+    "description": "Une expérience méditative simulant un vaste champ de seigle ondulant au vent. Balayez l'écran pour caresser les épis et créer de douces brises.",
+    "close": "Fermer"
+  }
+}

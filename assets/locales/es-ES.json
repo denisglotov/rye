@@ -1,0 +1,28 @@
+{
+  "locale": "es-ES",
+  "language_name": "Español",
+  "app_title": "Centeno",
+  "tagline": "Un campo sereno mecido por el viento",
+  "presets": {
+    "sunset": "Atardecer Dorado",
+    "night": "Noche Estrellada",
+    "dawn": "Amanecer Fresco",
+    "afternoon": "Tarde Cálida"
+  },
+  "hud": {
+    "time_of_day": "Momento del día",
+    "wind_speed": "Fuerza del viento",
+    "sound": "Sonido",
+    "sound_on": "Sonido: Activado",
+    "sound_off": "Sonido: Desactivado",
+    "language": "Idioma",
+    "zen_mode": "Modo Zen",
+    "zen_hint": "Toca o mueve el cursor para mostrar controles",
+    "about": "Acerca de"
+  },
+  "about_modal": {
+    "title": "Acerca de Rye",
+    "description": "Una experiencia meditativa que recrea un extenso campo de centeno meciéndose al viento. Desliza para rozar las espigas y generar suaves brisas.",
+    "close": "Cerrar"
+  }
+}
