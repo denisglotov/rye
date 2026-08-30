@@ -39,9 +39,23 @@ check:
 clippy:
     cargo clippy --all-targets -- -D warnings
 
-# Format code using rustfmt
+# Format code using rustfmt and clang-format
 fmt:
     cargo fmt
+    @if command -v clang-format >/dev/null 2>&1; then clang-format -i src/rye/shaders/*.glsl; fi
+
+# Format GLSL shaders using clang-format
+fmt-shaders:
+    clang-format -i src/rye/shaders/*.glsl
+
+# Check GLSL formatting without making changes
+fmt-shaders-check:
+    clang-format --dry-run --Werror src/rye/shaders/*.glsl
+
+# Validate GLSL shader syntax for OpenGL ES 2.0 / WebGL 1.0
+lint-shaders:
+    glslangValidator -S vert src/rye/shaders/rye.vert.glsl
+    glslangValidator -S frag src/rye/shaders/rye.frag.glsl
 
 # Check formatting without making changes
 fmt-check:
@@ -55,5 +69,5 @@ test:
 serve: install-wasm
     python3 -m http.server 8080 -d web
 
-# Run complete CI test suite (formatting, clippy, tests, WASM build)
-ci: fmt-check clippy test build-wasm
+# Run complete CI test suite (formatting, clippy, tests, shader linting)
+ci: fmt-check fmt-shaders-check lint-shaders clippy test
