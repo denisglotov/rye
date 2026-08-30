@@ -10,7 +10,7 @@ pub const DEFAULT_WINDOW_HEIGHT: i32 = 768;
 
 /// Rye field generation parameters (dense, realistic simulation)
 pub const RYE_LAYERS: usize = 5;
-pub const STALKS_PER_LAYER: usize = 800;
+pub const STALKS_PER_LAYER: usize = 1000;
 pub const TOTAL_STALKS: usize = RYE_LAYERS * STALKS_PER_LAYER;
 
 /// Maximum number of drifting particle instances (seeds/fireflies)

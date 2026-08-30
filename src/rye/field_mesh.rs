@@ -4,13 +4,11 @@ use crate::config::{RYE_LAYERS, STALKS_PER_LAYER};
 use crate::environment::time_of_day::AtmosphereData;
 use crate::environment::weather::WindState;
 use crate::physics::touch_brush::TouchBrush;
-use crate::physics::wind_grid::WindGrid;
 use crate::rye::shader::RyeMaterial;
-use crate::rye::stalk::RyeStalk;
 use macroquad::prelude::*;
 
 pub struct RyeField {
-    pub stalks: Vec<RyeStalk>,
+    pub meshes: Vec<Mesh>,
     pub material: RyeMaterial,
 }
 
@@ -32,78 +30,268 @@ pub struct FieldRenderContext<'a> {
 
 impl RyeField {
     pub fn new() -> Self {
-        let mut stalks = Vec::with_capacity(RYE_LAYERS * STALKS_PER_LAYER);
         let mut seed: u32 = 987654321;
         let mut next_rand = || {
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             (seed as f32) / (u32::MAX as f32)
         };
 
+        let mut meshes = Vec::with_capacity(RYE_LAYERS);
+
         for layer in 0..RYE_LAYERS {
             let z_min = layer as f32 / RYE_LAYERS as f32;
             let z_max = (layer + 1) as f32 / RYE_LAYERS as f32;
 
+            // We generate the geometry of all stalks in this layer
+            // and pack them into a static mesh.
+
+            // To ensure depth sorting, we pre-generate stalks and sort them by Z before pushing to mesh
+            let mut layer_stalks = Vec::with_capacity(STALKS_PER_LAYER);
             for i in 0..STALKS_PER_LAYER {
                 let base_norm_x = (i as f32 + next_rand() * 0.9) / STALKS_PER_LAYER as f32;
                 let z = z_min + next_rand() * (z_max - z_min);
-                stalks.push(RyeStalk::new_random(
-                    base_norm_x,
-                    z,
-                    next_rand(),
-                    next_rand(),
-                    next_rand(),
-                ));
+                layer_stalks.push((base_norm_x, z, next_rand(), next_rand(), next_rand()));
+            }
+
+            layer_stalks.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+
+            // Macroquad's internal geometry buffer max size is 10,000 vertices.
+            // We chunk stalks into batches of 70 to stay safely below 5k indices.
+            for stalk_chunk in layer_stalks.chunks(70) {
+                let mut vertices = Vec::new();
+                let mut indices = Vec::new();
+
+                for &(norm_x, z_depth, rand1, rand2, rand3) in stalk_chunk {
+                    // Determine layout
+                    let height_scale = 0.40 + 0.60 * z_depth.powf(1.2);
+                    let base_height = (55.0 + rand1 * 65.0) * height_scale;
+                    let ear_len = (12.0 + rand2 * 10.0) * (0.55 + 0.45 * z_depth);
+                    let ear_w = (2.2 + rand3 * 1.8) * (0.60 + 0.40 * z_depth) * 1.4;
+                    let base_curv = (rand2 - 0.5) * 0.15;
+                    let phase = rand3; // 0.0 to 1.0 (multiplied by TAU in shader)
+
+                    let awn_len = (7.0 + rand1 * 7.0) * (0.50 + 0.50 * z_depth);
+                    let awn_cnt = if z_depth < 0.25 {
+                        0
+                    } else if z_depth < 0.5 {
+                        2 + (rand2 * 2.0) as usize
+                    } else {
+                        4 + (rand2 * 3.0) as usize
+                    };
+
+                    let stem_thickness = (0.9 + 1.1 * z_depth).max(0.8) * 1.6;
+
+                    // Base coords
+                    let y_offset = (rand1 - 0.5) * 14.0;
+
+                    let color_attr = |curvature: f32, phase: f32, height: f32, part: u8| -> Color {
+                        Color::new(
+                            (curvature / 0.15 + 1.0) * 0.5,
+                            phase,
+                            height / 150.0,
+                            (part as f32) / 255.0,
+                        )
+                    };
+
+                    let base_col = color_attr(base_curv, phase, base_height, 0);
+
+                    let start_idx = vertices.len() as u16;
+
+                    // 1. Stem (3 segments)
+                    let segments = 3;
+                    let seg_len = base_height / segments as f32;
+
+                    for i in 0..=segments {
+                        let local_y = i as f32 * seg_len;
+
+                        let mut col_l = base_col;
+                        let mut col_r = base_col;
+                        col_l.a = 0.0 / 255.0; // Stem Left
+                        col_r.a = 10.0 / 255.0; // Stem Right
+
+                        let half_w =
+                            stem_thickness * 0.5 * (1.0 - (i as f32 / segments as f32) * 0.2);
+
+                        vertices.push(Vertex {
+                            position: vec3(norm_x, y_offset, z_depth),
+                            uv: vec2(-half_w, local_y),
+                            color: col_l.into(),
+                            normal: vec4(0., 0., 1., 0.),
+                        });
+
+                        vertices.push(Vertex {
+                            position: vec3(norm_x, y_offset, z_depth),
+                            uv: vec2(half_w, local_y),
+                            color: col_r.into(),
+                            normal: vec4(0., 0., 1., 0.),
+                        });
+
+                        if i > 0 {
+                            let cur_row = start_idx + (i as u16) * 2;
+                            let prev_row = cur_row - 2;
+                            indices.push(prev_row);
+                            indices.push(cur_row);
+                            indices.push(prev_row + 1);
+                            indices.push(prev_row + 1);
+                            indices.push(cur_row);
+                            indices.push(cur_row + 1);
+                        }
+                    }
+
+                    let ear_start_idx = vertices.len() as u16;
+                    let ear_base_y = base_height;
+
+                    // 2. Ear
+                    let mut col_ear_l = base_col;
+                    col_ear_l.a = 20.0 / 255.0;
+                    let mut col_ear_r = base_col;
+                    col_ear_r.a = 30.0 / 255.0;
+                    let mut col_ear_tip = base_col;
+                    col_ear_tip.a = 40.0 / 255.0;
+
+                    vertices.push(Vertex {
+                        position: vec3(norm_x, y_offset, z_depth),
+                        uv: vec2(0.0, ear_base_y),
+                        color: col_ear_tip.into(),
+                        normal: vec4(0., 0., 1., 0.), // center line
+                    });
+                    vertices.push(Vertex {
+                        position: vec3(norm_x, y_offset, z_depth),
+                        uv: vec2(-ear_w * 0.5, ear_base_y + ear_len * 0.5),
+                        color: col_ear_l.into(),
+                        normal: vec4(0., 0., 1., 0.),
+                    });
+                    vertices.push(Vertex {
+                        position: vec3(norm_x, y_offset, z_depth),
+                        uv: vec2(ear_w * 0.5, ear_base_y + ear_len * 0.5),
+                        color: col_ear_r.into(),
+                        normal: vec4(0., 0., 1., 0.),
+                    });
+                    vertices.push(Vertex {
+                        position: vec3(norm_x, y_offset, z_depth),
+                        uv: vec2(0.0, ear_base_y + ear_len),
+                        color: col_ear_tip.into(),
+                        normal: vec4(0., 0., 1., 0.),
+                    });
+
+                    indices.push(ear_start_idx);
+                    indices.push(ear_start_idx + 1);
+                    indices.push(ear_start_idx + 3);
+                    indices.push(ear_start_idx);
+                    indices.push(ear_start_idx + 3);
+                    indices.push(ear_start_idx + 2);
+
+                    // 3. Awns
+                    let awn_thick = (0.7 + 0.5 * z_depth).max(0.6);
+                    let mut col_awn = base_col;
+                    col_awn.a = 50.0 / 255.0;
+
+                    for j in 0..awn_cnt {
+                        let frac = (j as f32 + 0.5) / awn_cnt as f32;
+                        let local_kernel_y = ear_base_y + ear_len * frac;
+                        let side_sign = if j % 2 == 0 { 1.0 } else { -1.0 };
+                        let awn_idx = vertices.len() as u16;
+
+                        let offset_x = side_sign * 0.9 * awn_len;
+                        let offset_y = 1.4 * awn_len;
+
+                        vertices.push(Vertex {
+                            position: vec3(norm_x, y_offset, z_depth),
+                            uv: vec2(side_sign * ear_w * 0.3, local_kernel_y),
+                            color: col_awn.into(),
+                            normal: vec4(0., 0., 1., 0.),
+                        });
+                        vertices.push(Vertex {
+                            position: vec3(norm_x, y_offset, z_depth),
+                            uv: vec2(side_sign * ear_w * 0.3 + awn_thick, local_kernel_y),
+                            color: col_awn.into(),
+                            normal: vec4(0., 0., 1., 0.),
+                        });
+                        vertices.push(Vertex {
+                            position: vec3(norm_x, y_offset, z_depth),
+                            uv: vec2(
+                                side_sign * ear_w * 0.3 + offset_x,
+                                local_kernel_y + offset_y,
+                            ),
+                            color: col_awn.into(),
+                            normal: vec4(0., 0., 1., 0.),
+                        });
+                        vertices.push(Vertex {
+                            position: vec3(norm_x, y_offset, z_depth),
+                            uv: vec2(
+                                side_sign * ear_w * 0.3 + offset_x + awn_thick,
+                                local_kernel_y + offset_y,
+                            ),
+                            color: col_awn.into(),
+                            normal: vec4(0., 0., 1., 0.),
+                        });
+
+                        indices.push(awn_idx);
+                        indices.push(awn_idx + 2);
+                        indices.push(awn_idx + 1);
+                        indices.push(awn_idx + 1);
+                        indices.push(awn_idx + 2);
+                        indices.push(awn_idx + 3);
+                    }
+                }
+
+                meshes.push(Mesh {
+                    vertices,
+                    indices,
+                    texture: None,
+                });
             }
         }
 
-        // Sort back-to-front for proper depth layering
-        stalks.sort_by(|a, b| a.z_depth.partial_cmp(&b.z_depth).unwrap());
-
         Self {
-            stalks,
+            meshes,
             material: RyeMaterial::new(),
         }
     }
 
     pub fn render(&self, ctx: &FieldRenderContext) {
-        // 1. Draw distant dense field base mass (from horizon down to bottom)
+        // 1. Draw distant field gradient
         self.render_distant_field_mass(ctx.atmo, ctx.sw, ctx.sh, ctx.horizon_y);
 
         // 2. Set GPU Material uniforms
+
+        let mut impulses = Vec::new();
+        for imp in &ctx.brush.impulses {
+            impulses.push((
+                imp.x,
+                imp.y,
+                imp.radius,
+                imp.intensity
+                    * (1.0 - imp.life / imp.max_life)
+                    * (if imp.vx.abs() > 5.0 {
+                        imp.vx.signum()
+                    } else {
+                        1.0
+                    }),
+            ));
+        }
+
         self.material.apply_uniforms(
             ctx.time,
+            ctx.wind.time_elapsed,
+            ctx.wind.user_speed_setting,
+            ctx.wind.current_gust,
+            &impulses,
             ctx.atmo.stalk_tint,
             ctx.atmo.stalk_tip_tint,
             ctx.atmo.sun_moon_color,
-            ctx.atmo.sun_moon_pos,
             ctx.atmo.light_intensity,
+            ctx.horizon_y,
+            ctx.sh - ctx.horizon_y,
+            ctx.sw,
         );
 
         if let Some(ref mat) = self.material.material {
             gl_use_material(mat);
         }
 
-        // 3. Render individual rye stalks and ears
-        let field_height = ctx.sh - ctx.horizon_y;
-        for stalk in &self.stalks {
-            let base_x = stalk.norm_x * ctx.sw;
-            // Map z_depth smoothly across the field from just below horizon to screen bottom
-            let base_y = ctx.horizon_y
-                + 8.0
-                + (stalk.z_depth.powf(1.18)) * (field_height + 15.0)
-                + stalk.y_offset;
-
-            let deflection = WindGrid::compute_stalk_deflection(
-                ctx.wind,
-                ctx.brush,
-                base_x,
-                base_y,
-                stalk.z_depth,
-                stalk.height,
-                stalk.phase_offset,
-            );
-
-            self.render_single_stalk(stalk, base_x, base_y, deflection, ctx.atmo);
+        for mesh in &self.meshes {
+            draw_mesh(mesh);
         }
 
         if self.material.material.is_some() {
@@ -112,7 +300,6 @@ impl RyeField {
     }
 
     fn render_distant_field_mass(&self, atmo: &AtmosphereData, sw: f32, sh: f32, horizon_y: f32) {
-        // Multi-stop ground gradient simulating depth perspective
         let ground_steps = 14;
         let ground_h = sh - horizon_y;
         let step_h = ground_h / ground_steps as f32;
@@ -123,122 +310,10 @@ impl RyeField {
         for i in 0..ground_steps {
             let t0 = i as f32 / ground_steps as f32;
             let t1 = (i + 1) as f32 / ground_steps as f32;
-
             let c0 = lerp_color(base_col, deep_col, t0);
             let c1 = lerp_color(base_col, deep_col, t1);
-
             let y0 = horizon_y + i as f32 * step_h;
-
             draw_gradient_rect(0.0, y0, sw, step_h, c0, c1);
-        }
-    }
-
-    fn render_single_stalk(
-        &self,
-        stalk: &RyeStalk,
-        bx: f32,
-        by: f32,
-        deflection: f32,
-        atmo: &AtmosphereData,
-    ) {
-        let segments = if stalk.z_depth < 0.35 {
-            2
-        } else if stalk.z_depth < 0.75 {
-            3
-        } else {
-            4
-        };
-        let seg_len = stalk.height / segments as f32;
-        let stem_thickness = (0.9 + 1.1 * stalk.z_depth).max(0.8) * 1.6;
-
-        let mut pts = [Vec2::ZERO; 8];
-        pts[0] = vec2(bx, by);
-
-        for (i, pt) in pts.iter_mut().enumerate().take(segments + 1).skip(1) {
-            let t = i as f32 / segments as f32;
-            // Quadratic bend curve: displacement ~ t^1.8
-            let dx = (stalk.base_curvature + deflection * 0.01) * (stalk.height * t * 0.5)
-                + deflection * t.powf(1.8);
-            let dy = -seg_len * (i as f32);
-            *pt = vec2(bx + dx, by + dy);
-        }
-
-        let tip_pt = pts[segments];
-        let prev_pt = pts[segments - 1];
-        let stalk_dir = (tip_pt - prev_pt).normalize_or_zero();
-        let stalk_normal = vec2(-stalk_dir.y, stalk_dir.x);
-
-        let stalk_base_r = (atmo.stalk_tint.r + stalk.hue_jitter_r).clamp(0.02, 0.95);
-        let stalk_base_g = (atmo.stalk_tint.g + stalk.hue_jitter_g).clamp(0.02, 0.95);
-        let stalk_base_b = (atmo.stalk_tint.b + stalk.hue_jitter_b).clamp(0.02, 0.95);
-        let stalk_col = Color::new(stalk_base_r, stalk_base_g, stalk_base_b, 0.95);
-
-        let root_col = Color::new(
-            stalk_base_r * 0.35,
-            stalk_base_g * 0.35,
-            stalk_base_b * 0.35,
-            0.98,
-        );
-
-        let ear_r = (atmo.stalk_tip_tint.r + stalk.hue_jitter_r * 1.4).clamp(0.05, 0.98);
-        let ear_g = (atmo.stalk_tip_tint.g + stalk.hue_jitter_g * 1.2).clamp(0.05, 0.98);
-        let ear_b = (atmo.stalk_tip_tint.b + stalk.hue_jitter_b * 0.8).clamp(0.02, 0.90);
-        let ear_col = Color::new(ear_r, ear_g, ear_b, 1.0);
-
-        // 1. Draw stem ribbon with root soil gradient
-        for i in 0..segments {
-            let p0 = pts[i];
-            let p1 = pts[i + 1];
-            let t = i as f32 / segments as f32;
-            let thick = stem_thickness * (1.0 - t * 0.20);
-            let col = if t < 0.3 {
-                lerp_color(root_col, stalk_col, t / 0.3)
-            } else {
-                lerp_color(stalk_col, ear_col, (t - 0.3) / 0.7)
-            };
-
-            draw_line(p0.x, p0.y, p1.x, p1.y, thick, col);
-        }
-
-        // 2. Draw Rye Ear head (tapered diamond shape along stalk_dir)
-        let ear_half_len = stalk.ear_length * 0.5;
-        let ear_center = tip_pt + stalk_dir * ear_half_len;
-        let ear_tip = tip_pt + stalk_dir * stalk.ear_length;
-        let ear_w = stalk.ear_width * 0.5;
-
-        let ear_left = ear_center + stalk_normal * ear_w;
-        let ear_right = ear_center - stalk_normal * ear_w;
-
-        // Ear hull triangles
-        draw_triangle(tip_pt, ear_left, ear_tip, ear_col);
-        draw_triangle(tip_pt, ear_right, ear_tip, ear_col);
-
-        // 3. Draw Awns (whisker bristles) extending from ear kernels
-        let awn_col = Color::new(
-            (ear_r * (1.05 + 0.05 * stalk.sheen_reflectivity)).clamp(0.05, 1.0),
-            (ear_g * (1.05 + 0.05 * stalk.sheen_reflectivity)).clamp(0.05, 1.0),
-            (ear_b * (1.0 + 0.05 * stalk.sheen_reflectivity)).clamp(0.02, 0.95),
-            0.80 * (0.5 + 0.5 * stalk.z_depth),
-        );
-
-        let awn_thick = (0.7 + 0.5 * stalk.z_depth).max(0.6);
-        for j in 0..stalk.awn_count {
-            let frac = (j as f32 + 0.5) / stalk.awn_count as f32;
-            let kernel_pos = tip_pt + stalk_dir * (stalk.ear_length * frac);
-            let side_sign = if j % 2 == 0 { 1.0 } else { -1.0 };
-
-            // Awns splay outward and angle forward along stalk direction
-            let awn_dir = (stalk_dir * 1.4 + stalk_normal * (side_sign * 0.9)).normalize();
-            let awn_tip = kernel_pos + awn_dir * stalk.awn_length;
-
-            draw_line(
-                kernel_pos.x,
-                kernel_pos.y,
-                awn_tip.x,
-                awn_tip.y,
-                awn_thick,
-                awn_col,
-            );
         }
     }
 }
