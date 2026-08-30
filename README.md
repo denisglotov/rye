@@ -21,12 +21,52 @@ Simulates a vast, endless field of golden rye swaying in the breeze under a styl
 
 ### Prerequisites
 
+#### 1. Core Toolchain
 - [Rust (stable)](https://www.rust-lang.org/)
 - [just](https://github.com/casey/just) task runner
 - `wasm32-unknown-unknown` target for WebAssembly:
   ```bash
   rustup target add wasm32-unknown-unknown
   ```
+
+#### 2. Linux Native Dependencies *(Linux only)*
+If building natively on Linux, install the audio and graphics development headers:
+- **Ubuntu / Debian**:
+  ```bash
+  sudo apt install libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev
+  ```
+- **Fedora**:
+  ```bash
+  sudo dnf install alsa-lib-devel libX11-devel libXi-devel mesa-libGL-devel
+  ```
+- **Arch Linux**:
+  ```bash
+  sudo pacman -S alsa-lib libx11 libxi mesa
+  ```
+
+#### 3. Shader Formatting & Linting Tools *(macOS & Linux - Optional / Dev & CI)*
+For formatting and validating custom GLSL shaders (`.vert.glsl`, `.frag.glsl`) on macOS and Linux:
+- **macOS (Homebrew)**:
+  ```bash
+  brew install clang-format glslang
+  ```
+- **Ubuntu / Debian**:
+  ```bash
+  sudo apt install clang-format glslang-tools
+  ```
+- **Arch Linux**:
+  ```bash
+  sudo pacman -S clang glslang
+  ```
+
+#### 4. Android Build Tools *(Optional)*
+To compile for Android devices:
+```bash
+rustup target add aarch64-linux-android
+cargo install cargo-quad-apk
+```
+
+---
 
 ### Running Locally (Native Desktop)
 
@@ -64,9 +104,13 @@ just install-wasm       # Copy WASM binary to web directory
 just serve              # Serve the WASM game locally on port 8080
 just check              # Check for compilation errors
 just clippy             # Run Clippy linter with strict warning checks
-just fmt                # Format code using rustfmt
-just fmt-check          # Check code formatting
+just fmt                # Format both Rust (rustfmt) and GLSL (clang-format)
+just fmt-check          # Check Rust code formatting
+just fmt-shaders        # Format GLSL shaders using clang-format
+just fmt-shaders-check  # Check GLSL formatting without modifying files
+just lint-shaders       # Validate GLSL shader syntax (glslangValidator)
 just test               # Run all unit tests
-just ci                 # Run full CI test suite (fmt, clippy, tests, wasm)
-just build-android      # Build release Android APK/AAB
+just ci                 # Run full CI suite (fmt, shaders, clippy, tests, wasm)
+just build-android      # Build release Android APK
+just build-aab          # Build release Android App Bundle (.aab)
 ```
